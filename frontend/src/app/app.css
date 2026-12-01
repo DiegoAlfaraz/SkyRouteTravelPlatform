@@ -1,0 +1,54 @@
+.brand {
+  padding: 1rem max(1.25rem, calc((100% - 68rem) / 2));
+  background: #12283a;
+  color: white;
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+main {
+  max-width: 68rem;
+  margin: 2rem auto;
+  padding: 0 1.25rem;
+}
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); }
+h2, h3, p { margin: 0 0 .5rem; }
+form, article, .notice {
+  background: white;
+  border: 1px solid #cdd9de;
+  border-radius: .85rem;
+  padding: 1.25rem;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+label { display: grid; align-content: start; gap: .35rem; font-weight: 650; }
+select, input, button {
+  border: 1px solid #81949d;
+  border-radius: .45rem;
+  padding: .55rem .7rem;
+  min-height: 2.65rem;
+  font: inherit;
+}
+input, select { width: 100%; background: white; color: inherit; }
+button { background: #075a55; color: white; border-color: #075a55; cursor: pointer; font-weight: 650; }
+button:disabled { opacity: .6; cursor: default; }
+button.secondary { background: #e8f4f1; color: #075a55; }
+button[aria-pressed="true"] { background: #075a55; color: white; }
+.error { color: #a32828; }
+form p { margin: .75rem 0 0; }
+section, .notice { margin-top: 1.5rem; }
+.results-header, article { display: flex; justify-content: space-between; gap: 1.25rem; flex-wrap: wrap; }
+.results-header { align-items: end; margin-bottom: .85rem; }
+article + article { margin-top: .75rem; }
+dl { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-bottom: 0; }
+dt, small, .fare span { font-size: .875rem; }
+dd { margin: .2rem 0 0; }
+.fare { display: grid; align-content: center; gap: .2rem; }
+.fare strong { font-size: 1.5rem; }
+.fare button { margin-top: .5rem; }
+
+.holder-form { margin-top: .75rem; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }

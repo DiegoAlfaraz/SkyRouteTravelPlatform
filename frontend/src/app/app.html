@@ -1,0 +1,188 @@
+<header class="brand">SkyRoute</header>
+<main>
+  <h1>Buscá tu próximo vuelo</h1>
+  <form [formGroup]="form" (ngSubmit)="search()" novalidate>
+    <div class="fields">
+      <label>
+        Origen
+        <select formControlName="origin" [attr.aria-invalid]="form.controls.origin.touched && form.controls.origin.invalid">
+          <option value="">Elegí un aeropuerto</option>
+          @for (airport of airports(); track airport.iata) {
+            <option [value]="airport.iata">{{ airport.city }} ({{ airport.iata }})</option>
+          }
+        </select>
+        @if (form.controls.origin.touched && form.controls.origin.invalid) {
+          <small class="error">Elegí el origen.</small>
+        }
+      </label>
+      <label>
+        Destino
+        <select formControlName="destination" [attr.aria-invalid]="form.controls.destination.touched && (form.controls.destination.invalid || form.hasError('sameAirport'))">
+          <option value="">Elegí un aeropuerto</option>
+          @for (airport of airports(); track airport.iata) {
+            <option [value]="airport.iata">{{ airport.city }} ({{ airport.iata }})</option>
+          }
+        </select>
+        @if (form.controls.destination.touched && form.controls.destination.invalid) {
+          <small class="error">Elegí el destino.</small>
+        } @else if (form.controls.destination.touched && form.hasError('sameAirport')) {
+          <small class="error">Elegí un destino distinto del origen.</small>
+        }
+      </label>
+      <label>
+        Fecha de salida
+        <input type="date" formControlName="departureDate" [attr.aria-invalid]="form.controls.departureDate.touched && form.controls.departureDate.invalid" />
+        @if (form.controls.departureDate.touched && form.controls.departureDate.invalid) {
+          <small class="error">Ingresá una fecha válida.</small>
+        }
+      </label>
+      <label>
+        Pasajeros
+        <select formControlName="passengers">
+          @for (count of passengerOptions; track count) {
+            <option [ngValue]="count">{{ count }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Clase
+        <select formControlName="cabinClass">
+          @for (cabin of cabins; track cabin) {
+            <option [value]="cabin">{{ cabinLabels[cabin] }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <button type="submit" [disabled]="airportStatus() !== 'ready' || searchState().status === 'loading' || bookingPending()">Buscar vuelos</button>
+    @if (airportStatus() === 'loading') {
+      <p role="status">Cargando aeropuertos…</p>
+    } @else if (airportStatus() === 'error') {
+      <p role="alert" class="error">No se pudieron cargar los aeropuertos.</p>
+      <button type="button" class="secondary" (click)="loadAirports()">Reintentar</button>
+    }
+  </form>
+
+  @let state = searchState();
+  @if (state.status === 'loading') {
+    <p role="status" class="notice">Buscando vuelos…</p>
+  } @else if (state.status === 'error') {
+    <p role="alert" class="notice error">No se pudo consultar la disponibilidad. Volvé a buscar para reintentar.</p>
+  } @else if (state.status === 'ready') {
+    <section aria-labelledby="results-title">
+      <div class="results-header">
+        <div>
+          <h2 id="results-title">{{ state.query.origin }} → {{ state.query.destination }}</h2>
+          <p>{{ state.query.departureDate }} · {{ state.query.passengers }} {{ state.query.passengers === 1 ? 'pasajero' : 'pasajeros' }} · {{ cabinLabels[state.query.cabinClass] }}</p>
+        </div>
+        @if (offers().length) {
+          <label>
+            Ordenar por
+            <select #order [value]="sort()" (change)="setSort(order.value)">
+              <option value="priceAsc">Menor precio</option>
+              <option value="priceDesc">Mayor precio</option>
+              <option value="duration">Menor duración</option>
+              <option value="departure">Hora de salida</option>
+            </select>
+          </label>
+        }
+      </div>
+      @if (!offers().length) {
+        <p role="status" class="notice">No hay vuelos disponibles para esta búsqueda.</p>
+      }
+      @for (offer of offers(); track offer.offerId) {
+        <article>
+          <div>
+            <h3>{{ offer.provider }} · {{ offer.flightNumber }}</h3>
+            <p>{{ offer.origin }} → {{ offer.destination }} · {{ cabinLabels[offer.cabinClass] }}</p>
+            <dl>
+              <div><dt>Salida</dt><dd><time [attr.datetime]="offer.departure">{{ formatTime(offer.departure) }}</time></dd></div>
+              <div><dt>Llegada</dt><dd><time [attr.datetime]="offer.arrival">{{ formatTime(offer.arrival) }}</time></dd></div>
+              <div><dt>Duración</dt><dd>{{ offer.durationMinutes }} min</dd></div>
+            </dl>
+          </div>
+          <div class="fare">
+            <strong>{{ offer.totalPrice | currency:offer.currency:'USD ':'1.2-2' }}</strong>
+            <span>Total</span>
+            <small>{{ offer.pricePerPassenger | currency:offer.currency:'USD ':'1.2-2' }} por pasajero</small>
+            <button type="button" class="secondary" [attr.aria-pressed]="selected()?.offer?.offerId === offer.offerId" [disabled]="bookingPending()" (click)="selectOffer(offer.offerId)">
+              {{ selected()?.offer?.offerId === offer.offerId ? 'Oferta seleccionada' : 'Seleccionar oferta' }}
+            </button>
+          </div>
+        </article>
+      }
+    </section>
+  }
+
+  @if (selected(); as selection) {
+    @let offer = selection.offer;
+    <section aria-labelledby="booking-title">
+      <h2 id="booking-title">Reserva · {{ offer.origin }} → {{ offer.destination }}</h2>
+      <article>
+        <div>
+          <h3>{{ offer.provider }} · {{ offer.flightNumber }}</h3>
+          <p>{{ cabinLabels[offer.cabinClass] }}</p>
+          <dl>
+            <div><dt>Salida</dt><dd>{{ formatTime(offer.departure) }}</dd></div>
+            <div><dt>Llegada</dt><dd>{{ formatTime(offer.arrival) }}</dd></div>
+          </dl>
+        </div>
+        <div class="fare">
+          <strong>{{ offer.totalPrice | currency:offer.currency:offer.currency + ' ':'1.2-2' }}</strong>
+          <span>Total para {{ selection.query.passengers }} {{ selection.query.passengers === 1 ? 'pasajero' : 'pasajeros' }}</span>
+          <small>{{ offer.pricePerPassenger | currency:offer.currency:offer.currency + ' ':'1.2-2' }} por pasajero</small>
+        </div>
+      </article>
+
+      @if (confirmation(); as confirmed) {
+        <div class="notice" role="status">
+          <h3>Reserva confirmada</h3>
+          <p>Referencia {{ confirmed.reference }}</p>
+          <p>{{ confirmed.passengers }} {{ confirmed.passengers === 1 ? 'pasajero' : 'pasajeros' }} · {{ confirmed.pricePerPassenger | currency:confirmed.currency:confirmed.currency + ' ':'1.2-2' }} por pasajero</p>
+          <p>Total confirmado <strong>{{ confirmed.totalPrice | currency:confirmed.currency:confirmed.currency + ' ':'1.2-2' }}</strong></p>
+        </div>
+      } @else {
+        <form class="holder-form" [formGroup]="holder" (ngSubmit)="book()" novalidate>
+          <h3>Titular de la reserva</h3>
+          <fieldset [disabled]="bookingPending()">
+            <div class="fields">
+              <label>
+                Nombre completo
+                <input formControlName="fullName" autocomplete="name" />
+                @if (holder.controls.fullName.touched && holder.controls.fullName.invalid) {
+                  <small class="error">Ingresá el nombre completo.</small>
+                }
+                @for (message of bookingFieldErrors()['holder.fullName']; track message) {
+                  <small class="error">{{ message }}</small>
+                }
+              </label>
+              <label>
+                Email
+                <input type="email" formControlName="email" autocomplete="email" />
+                @if (holder.controls.email.touched && holder.controls.email.invalid) {
+                  <small class="error">Ingresá un email válido.</small>
+                }
+                @for (message of bookingFieldErrors()['holder.email']; track message) {
+                  <small class="error">{{ message }}</small>
+                }
+              </label>
+              <label>
+                {{ domestic() ? 'National ID' : 'Passport Number' }}
+                <input formControlName="documentNumber" [attr.inputmode]="domestic() ? 'numeric' : 'text'" />
+                @if (holder.controls.documentNumber.touched && holder.controls.documentNumber.invalid) {
+                  <small class="error">{{ domestic() ? 'Ingresá de 7 a 9 dígitos ASCII.' : 'Ingresá de 6 a 12 letras o dígitos ASCII.' }}</small>
+                }
+                @for (message of bookingFieldErrors()['holder.documentNumber']; track message) {
+                  <small class="error">{{ message }}</small>
+                }
+              </label>
+            </div>
+            <button type="submit" [disabled]="bookingPending()">{{ bookingPending() ? 'Confirmando…' : 'Confirmar reserva' }}</button>
+          </fieldset>
+          @if (bookingError(); as message) {
+            <p class="error" role="alert">{{ message }}</p>
+          }
+        </form>
+      }
+    </section>
+  }
+</main>
