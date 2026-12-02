@@ -31,6 +31,9 @@ internal static class FlightEndpoints
             || count is < 1 or > 9)
             errors["passengers"] = ["Enter a passenger count from 1 to 9."];
 
+        if (string.IsNullOrWhiteSpace(cabinClass))
+            errors["cabinClass"] = ["A cabin class is required."];
+
         var cabin = Enum.GetNames<CabinClass>().FirstOrDefault(
             name => name.Equals(cabinClass, StringComparison.OrdinalIgnoreCase));
         if (cabin is null)
