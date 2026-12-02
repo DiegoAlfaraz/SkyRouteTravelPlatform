@@ -59,6 +59,20 @@ public class BookingTests
         Assert.Equal(404, result.StatusCode);
     }
 
+    [Fact]
+    public void BooksNewReverseRouteAtItsDisplayedPrice()
+    {
+        var request = Request("GRU", "EZE", "DEMO1234");
+        var offers = Search.Find(new("GRU", "EZE", Departure, 2, CabinClass.Economy));
+        var offer = Assert.Single(offers, offer => offer.OfferId == request.OfferId);
+
+        var result = BookingEndpoints.Create(request, Search, new BookingStore());
+        var confirmation = Assert.IsType<Created<BookingConfirmation>>(result).Value!;
+        Assert.StartsWith("SR-", confirmation.Reference);
+        Assert.Equal(offer.PricePerPassenger, confirmation.PricePerPassenger);
+        Assert.Equal(offer.TotalPrice, confirmation.TotalPrice);
+    }
+
     private static BookingRequest Request(string origin, string destination, string document)
     {
         var offer = Search.Find(new(origin, destination, Departure, 2, CabinClass.Economy))[0];

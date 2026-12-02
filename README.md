@@ -50,14 +50,14 @@ The production frontend bundle is written to `frontend/dist/`.
 
 ## Demo walkthroughs
 
-Use departure date **2027-01-15**, **2 passengers**, and **Económica** (Economy) in both searches. Press **Buscar vuelos**, then use **Seleccionar oferta** on the specified flight. Enter the fictional holder details and press **Confirmar reserva**. The confirmation should show **Reserva confirmada**, a generated `SR-` reference, and the same amounts as the selected offer.
+Use departure date **2027-01-15**, **2 passengers**, and **Economy** in both searches. Press **Buscar vuelos**, then use **Seleccionar oferta** on the specified flight. Enter the fictional holder details and press **Confirmar reserva**. The confirmation should show **Reserva confirmada**, a generated `SR-` reference, and the same amounts as the selected offer.
 
 | Route | Select | Fictional holder | Document field | Expected per passenger | Expected total |
 | --- | --- | --- | --- | ---: | ---: |
 | AEP → COR | BudgetWings BW301 | Alex Demo, alex@example.com | National ID, `12345678` | USD 72.00 | USD 144.00 |
 | EZE → GRU | BudgetWings BW401 | Sam Demo, sam@example.com | Passport Number, `DEMO1234` | USD 162.00 | USD 324.00 |
 
-For a valid search with no availability, use **AEP → MDZ** with the same date, passenger count, and cabin. Expect **No hay vuelos disponibles para esta búsqueda.**
+For a valid search with no availability, use **AEP → EZE** with the same date, passenger count, and cabin. Both airports serve Buenos Aires. Expect **No hay vuelos disponibles para esta búsqueda.**
 
 ## Implementation and demo limits
 
@@ -66,7 +66,8 @@ For a valid search with no availability, use **AEP → MDZ** with the same date,
 - **Results.** Angular sorts its loaded offers by total price (ascending by default or descending), duration, or departure time. Changing the sort does not issue a new request.
 - **Booking.** The API validates the original query, runs its search and pricing again, and matches the submitted offer ID. It takes price and currency from that recalculated offer. There is one holder per booking, including for groups of up to nine passengers.
 - **Documents.** The airport country codes determine the label and validation rule. After trimming, domestic routes require a National ID with 7–9 ASCII digits. International routes require a Passport Number with 6–12 ASCII letters or digits. These are demo format checks.
-- **Storage and inventory.** The singleton store keeps the offer and confirmation in memory until the API restarts. Holder details are validated and discarded. The fixtures cover AEP → COR and EZE → GRU in those directions, with fixed UTC−03:00 times on any accepted date. There is no live inventory, seat allocation, payment, email delivery, or durable storage.
+- **Mock schedules.** Each provider offers one flight in each direction between airports in different cities, covering 28 directed routes. The schedules repeat on every accepted date using a fixed UTC−03:00 offset. Searches between AEP and EZE return no offers in either direction.
+- **Storage and inventory.** The singleton store keeps the offer and confirmation in memory until the API restarts. Holder details are validated and discarded. There is no live inventory, seat allocation, payment, email delivery, or durable storage.
 
 ## Booking API example
 
