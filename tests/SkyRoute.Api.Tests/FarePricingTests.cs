@@ -17,10 +17,14 @@ public sealed class FarePricingTests
         Assert.Equal(29.99m, FarePricing.BudgetWings(30m, 1).PricePerPassenger);
 
     [Fact]
-    public void UnitFareRoundsMidpointAwayFromZero() =>
-        Assert.Equal(23.35m, FarePricing.GlobalAir(20.30m, 1).PricePerPassenger);
+    public void BudgetWingsDoesNotRoundFareOrTotal() =>
+        Assert.Equal(new Fare(90.009m, 180.018m), FarePricing.BudgetWings(100.01m, 2));
 
     [Fact]
-    public void TotalUsesRoundedUnitFare() =>
-        Assert.Equal(70.05m, FarePricing.GlobalAir(20.30m, 3).TotalPrice);
+    public void GlobalAirRoundsOnlyTheFinalPriceMidpointAwayFromZero() =>
+        Assert.Equal(new Fare(23.345m, 23.35m), FarePricing.GlobalAir(20.30m, 1));
+
+    [Fact]
+    public void GlobalAirRoundsTotalOnlyOnce() =>
+        Assert.Equal(70.04m, FarePricing.GlobalAir(20.30m, 3).TotalPrice);
 }
