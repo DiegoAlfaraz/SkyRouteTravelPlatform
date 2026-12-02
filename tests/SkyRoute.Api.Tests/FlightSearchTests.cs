@@ -5,6 +5,39 @@ namespace SkyRoute.Api.Tests;
 public class FlightSearchTests
 {
     [Fact]
+    public void IncludesAnAdditionalMockProviderOnlyOnRoutesItServes()
+    {
+        var existingSearch = new FlightSearch([new GlobalAir(), new BudgetWings()]);
+        var expandedSearch = new FlightSearch([new GlobalAir(), new BudgetWings(), new TestAir()]);
+        var query = new FlightQuery("AEP", "COR", new DateOnly(2027, 2, 5), 2, CabinClass.Business);
+        var offers = expandedSearch.Find(query);
+
+        Assert.Equal(3, offers.Count);
+        var offer = Assert.Single(offers, offer => offer.Provider == "TestAir");
+        Assert.Equal("TA42", offer.FlightNumber);
+        Assert.Equal(11, offer.Departure.Hour);
+        Assert.Equal(100, offer.DurationMinutes);
+        Assert.Equal(240m, offer.TotalPrice);
+
+        var unservedQuery = query with { Destination = "MDZ" };
+        Assert.Equal(existingSearch.Find(unservedQuery).ToArray(), expandedSearch.Find(unservedQuery).ToArray());
+    }
+
+    private sealed class TestAir : IFlightProvider
+    {
+        private static readonly MockFlightSchedule.Route[] Schedule =
+        [
+            new("AEP", "COR", "TA", 42, 11, 100, 60m)
+        ];
+
+        public string Name => "TestAir";
+
+        public IReadOnlyList<ProviderFlight> Find(FlightQuery query) => MockFlightSchedule.Find(query, Schedule);
+
+        public Fare Price(decimal baseFare, int passengers) => new(baseFare, baseFare * passengers);
+    }
+
+    [Fact]
     public void CoversEveryDirectedRouteBetweenDifferentCitiesWithStableOffers()
     {
         var search = new FlightSearch([new GlobalAir(), new BudgetWings()]);

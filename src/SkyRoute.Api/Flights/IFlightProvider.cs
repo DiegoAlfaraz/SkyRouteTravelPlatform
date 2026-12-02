@@ -12,49 +12,67 @@ public interface IFlightProvider
 
 internal sealed class GlobalAir : IFlightProvider
 {
+    private static readonly MockFlightSchedule.Route[] Schedule =
+    [
+        new("AEP", "COR", "GA", 101, 9, 90, 100m),
+        new("AEP", "MDZ", "GA", 102, 14, 115, 125m),
+        new("AEP", "GRU", "GA", 103, 8, 165, 210m),
+        new("AEP", "GIG", "GA", 104, 11, 180, 230m),
+        new("EZE", "COR", "GA", 105, 16, 90, 110m),
+        new("EZE", "MDZ", "GA", 106, 8, 115, 130m),
+        new("EZE", "GRU", "GA", 201, 10, 165, 220m),
+        new("EZE", "GIG", "GA", 107, 9, 180, 235m),
+        new("COR", "MDZ", "GA", 108, 13, 65, 85m),
+        new("COR", "GRU", "GA", 109, 10, 180, 245m),
+        new("COR", "GIG", "GA", 110, 15, 195, 260m),
+        new("MDZ", "GRU", "GA", 111, 9, 210, 270m),
+        new("MDZ", "GIG", "GA", 112, 10, 225, 285m),
+        new("GRU", "GIG", "GA", 113, 16, 60, 95m)
+    ];
+
     public string Name => "GlobalAir";
 
-    public IReadOnlyList<ProviderFlight> Find(FlightQuery query) => MockFlightSchedule.Find(query, budget: false);
+    public IReadOnlyList<ProviderFlight> Find(FlightQuery query) => MockFlightSchedule.Find(query, Schedule);
 
     public Fare Price(decimal baseFare, int passengers) => FarePricing.GlobalAir(baseFare, passengers);
 }
 
 internal sealed class BudgetWings : IFlightProvider
 {
+    private static readonly MockFlightSchedule.Route[] Schedule =
+    [
+        new("AEP", "COR", "BW", 301, 13, 95, 80m),
+        new("AEP", "MDZ", "BW", 302, 8, 120, 95m),
+        new("AEP", "GRU", "BW", 303, 14, 170, 175m),
+        new("AEP", "GIG", "BW", 304, 17, 185, 190m),
+        new("EZE", "COR", "BW", 305, 10, 95, 85m),
+        new("EZE", "MDZ", "BW", 306, 15, 120, 100m),
+        new("EZE", "GRU", "BW", 401, 15, 170, 180m),
+        new("EZE", "GIG", "BW", 307, 16, 185, 195m),
+        new("COR", "MDZ", "BW", 308, 9, 70, 65m),
+        new("COR", "GRU", "BW", 309, 16, 185, 200m),
+        new("COR", "GIG", "BW", 310, 9, 200, 215m),
+        new("MDZ", "GRU", "BW", 311, 14, 215, 225m),
+        new("MDZ", "GIG", "BW", 312, 16, 230, 235m),
+        new("GRU", "GIG", "BW", 313, 8, 65, 70m)
+    ];
+
     public string Name => "BudgetWings";
 
-    public IReadOnlyList<ProviderFlight> Find(FlightQuery query) => MockFlightSchedule.Find(query, budget: true);
+    public IReadOnlyList<ProviderFlight> Find(FlightQuery query) => MockFlightSchedule.Find(query, Schedule);
 
     public Fare Price(decimal baseFare, int passengers) => FarePricing.BudgetWings(baseFare, passengers);
 }
 
 internal static class MockFlightSchedule
 {
-    private sealed record Route(
-        string Origin, string Destination, int FlightNumber, int DurationMinutes,
-        int GlobalAirHour, decimal GlobalAirFare, int BudgetWingsHour, decimal BudgetWingsFare);
+    internal sealed record Route(
+        string Origin, string Destination, string FlightNumberPrefix, int FlightNumber,
+        int DepartureHour, int DurationMinutes, decimal EconomyFare);
 
-    private static readonly Route[] Routes =
-    [
-        new("AEP", "COR", 101, 90, 9, 100m, 13, 80m),
-        new("AEP", "MDZ", 102, 115, 14, 125m, 8, 95m),
-        new("AEP", "GRU", 103, 165, 8, 210m, 14, 175m),
-        new("AEP", "GIG", 104, 180, 11, 230m, 17, 190m),
-        new("EZE", "COR", 105, 90, 16, 110m, 10, 85m),
-        new("EZE", "MDZ", 106, 115, 8, 130m, 15, 100m),
-        new("EZE", "GRU", 201, 165, 10, 220m, 15, 180m),
-        new("EZE", "GIG", 107, 180, 9, 235m, 16, 195m),
-        new("COR", "MDZ", 108, 65, 13, 85m, 9, 65m),
-        new("COR", "GRU", 109, 180, 10, 245m, 16, 200m),
-        new("COR", "GIG", 110, 195, 15, 260m, 9, 215m),
-        new("MDZ", "GRU", 111, 210, 9, 270m, 14, 225m),
-        new("MDZ", "GIG", 112, 225, 10, 285m, 16, 235m),
-        new("GRU", "GIG", 113, 60, 16, 95m, 8, 70m)
-    ];
-
-    public static IReadOnlyList<ProviderFlight> Find(FlightQuery query, bool budget)
+    public static IReadOnlyList<ProviderFlight> Find(FlightQuery query, IReadOnlyList<Route> schedule)
     {
-        var route = Routes.FirstOrDefault(route =>
+        var route = schedule.FirstOrDefault(route =>
             (route.Origin == query.Origin && route.Destination == query.Destination)
             || (route.Origin == query.Destination && route.Destination == query.Origin));
         if (route is null)
@@ -63,14 +81,10 @@ internal static class MockFlightSchedule
         // Reserve a separate block of flight numbers for reverse services.
         var reverse = route.Origin != query.Origin;
         var number = route.FlightNumber + (reverse ? 400 : 0);
-        var departureHour = (budget ? route.BudgetWingsHour : route.GlobalAirHour) + (reverse ? 1 : 0);
-        var duration = route.DurationMinutes + (budget ? 5 : 0);
-        var economyFare = budget ? route.BudgetWingsFare : route.GlobalAirFare;
-        var flightNumber = budget
-            ? FormattableString.Invariant($"BW{number + 200}")
-            : FormattableString.Invariant($"GA{number}");
+        var departureHour = route.DepartureHour + (reverse ? 1 : 0);
+        var flightNumber = FormattableString.Invariant($"{route.FlightNumberPrefix}{number}");
 
-        return [Create(query, flightNumber, departureHour, duration, economyFare)];
+        return [Create(query, flightNumber, departureHour, route.DurationMinutes, route.EconomyFare)];
     }
 
     private static ProviderFlight Create(
